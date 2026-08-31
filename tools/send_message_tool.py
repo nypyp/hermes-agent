@@ -2277,7 +2277,16 @@ async def _send_qqbot(pconfig, chat_id, message):
                 "Authorization": f"QQBot {access_token}",
                 "Content-Type": "application/json",
             }
-            payload = {"content": message[:4000], "msg_type": 0}
+            # Mirror the live adapter's markdown body (adapter.py
+            # _build_text_body): msg_type=0 renders raw markdown on QQ
+            # (2026-08-31 regression — the 2026-07-30 fix was never committed
+            # and `hermes update` wiped it). msg_seq must be a positive int;
+            # ms-resolution keeps repeat sends from dedupe-colliding.
+            payload = {
+                "markdown": {"content": message[:4000]},
+                "msg_type": 2,
+                "msg_seq": int(time.time() * 1000) & 0x7FFFFFFF,
+            }
 
             # Try channel endpoint first (works for guild channels)
             url = f"https://api.sgroup.qq.com/channels/{chat_id}/messages"
